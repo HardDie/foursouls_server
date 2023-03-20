@@ -1,0 +1,5 @@
+.idea/
+swagger.yaml
+server
+.env
+db/
