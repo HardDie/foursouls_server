@@ -10,8 +10,12 @@ swagger: ## generate swagger file
 	swagger generate spec -m -o swagger.yaml
 
 .PHONY: swagger-install
-swagger-install: ## install swagger for linux
+swagger-install: ## install swagger
 	go install github.com/go-swagger/go-swagger/cmd/swagger@latest
+
+.PHONY: goose-install
+goose-install: ## install goose
+	go install github.com/pressly/goose/v3/cmd/goose@latest
 
 .PHONY: build
 build: ## build binary file
