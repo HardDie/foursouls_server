@@ -12,6 +12,11 @@ var (
 	BadRequest         = NewError("bad request", http.StatusBadRequest)
 	UserBlocked        = NewError("user is blocked", http.StatusUnauthorized)
 	AccessTokenInvalid = NewError("access token invalid", http.StatusUnauthorized)
+
+	SessionNotExist      = NewError("session not exist", http.StatusBadRequest)
+	SessionAlreadyJoined = NewError("you already joined to session", http.StatusBadRequest)
+	SessionWrongPassword = NewError("session wrong password", http.StatusBadRequest)
+	SessionIsFull        = NewError("session is full", http.StatusBadRequest)
 )
 
 type Err struct {

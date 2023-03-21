@@ -56,10 +56,12 @@ func Get() (*Application, error) {
 	authService := service.NewAuth(app.DB, app.Cfg, userRepository, accessTokenRepository)
 	userService := service.NewUser(app.DB, userRepository)
 	loginUserService := service.NewLoginUser(app.DB, loginUserRepository, userRepository)
+	sessionsService := service.NewSessions()
 
 	// Init severs
 	userServer := server.NewUser(userService, authService)
 	loginUserServer := server.NewLoginUser(loginUserService, authService)
+	sessionsServer := server.NewSessionsUser(sessionsService)
 
 	// Middleware
 	authMiddleware := middleware.NewAuthMiddleware(authService)
@@ -72,6 +74,11 @@ func Get() (*Application, error) {
 
 	loginUserRouter := v1Router.PathPrefix("/login_user").Subrouter()
 	loginUserServer.RegisterPublicRouter(loginUserRouter)
+
+	sessionsRouter := v1Router.PathPrefix("/sessions").Subrouter()
+	sessionsServer.RegisterPrivateRouter(sessionsRouter,
+		authMiddleware.RequestMiddleware,
+	)
 
 	return app, nil
 }

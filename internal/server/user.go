@@ -64,7 +64,7 @@ func (s *User) Get(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Bad id in path", http.StatusBadRequest)
 		return
 	}
-	req := dto.GetUserDTO{
+	req := dto.UserGetRequest{
 		ID: id,
 	}
 

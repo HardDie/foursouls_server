@@ -13,8 +13,8 @@ import (
 )
 
 type ILoginUser interface {
-	Register(ctx context.Context, req *dto.LoginUserRegisterRequestDTO) (*entity.User, error)
-	Login(ctx context.Context, req *dto.LoginUserLoginRequestDTO) (*entity.User, error)
+	Register(ctx context.Context, req *dto.LoginUserRegisterRequest) (*entity.User, error)
+	Login(ctx context.Context, req *dto.LoginUserLoginRequest) (*entity.User, error)
 }
 
 type LoginUser struct {
@@ -32,7 +32,7 @@ func NewLoginUser(db *db.DB, loginUser repository.ILoginUser, user repository.IU
 	}
 }
 
-func (s *LoginUser) Register(ctx context.Context, req *dto.LoginUserRegisterRequestDTO) (*entity.User, error) {
+func (s *LoginUser) Register(ctx context.Context, req *dto.LoginUserRegisterRequest) (*entity.User, error) {
 	tx, err := s.db.BeginTx(ctx)
 	if err != nil {
 		logger.Error.Printf("error starting transaction: %v", err.Error())
@@ -73,7 +73,7 @@ func (s *LoginUser) Register(ctx context.Context, req *dto.LoginUserRegisterRequ
 
 	return user, nil
 }
-func (s *LoginUser) Login(ctx context.Context, req *dto.LoginUserLoginRequestDTO) (*entity.User, error) {
+func (s *LoginUser) Login(ctx context.Context, req *dto.LoginUserLoginRequest) (*entity.User, error) {
 	tx, err := s.db.BeginTx(ctx)
 	if err != nil {
 		logger.Error.Printf("error starting transaction: %v", err.Error())
