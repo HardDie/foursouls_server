@@ -13,14 +13,14 @@ func GetBearer(r *http.Request) string {
 	return strings.ReplaceAll(header, "Bearer ", "")
 }
 
-func GenerateSessionKey() (string, error) {
-	sessionLen := 32
-	b := make([]byte, sessionLen)
+func GenerateAccessTokenKey() (string, error) {
+	accessTokenLen := 32
+	b := make([]byte, accessTokenLen)
 	nRead, err := rand.Read(b)
 	if err != nil {
 		return "", fmt.Errorf("read random: %w", err)
 	}
-	if nRead != sessionLen {
+	if nRead != accessTokenLen {
 		return "", fmt.Errorf("bad length")
 	}
 	return base64.URLEncoding.EncodeToString(b), nil

@@ -130,15 +130,15 @@ type UserLogoutResponse struct {
 
 // swagger:route POST /api/v1/user/logout User UserLogoutRequest
 //
-// # Close the current session
+// # Close the current access token
 //
 //	Responses:
 //	  200: UserLogoutResponse
 func (s *User) Logout(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	session := utils.GetSessionFromContext(ctx)
+	accessToken := utils.GetAccessTokenFromContext(ctx)
 
-	err := s.authService.Logout(ctx, session.ID)
+	err := s.authService.Logout(ctx, accessToken.ID)
 	if err != nil {
 		errs.HttpError(w, err)
 		return

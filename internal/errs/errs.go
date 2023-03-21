@@ -8,10 +8,10 @@ import (
 )
 
 var (
-	InternalError  = NewError("internal error")
-	BadRequest     = NewError("bad request", http.StatusBadRequest)
-	UserBlocked    = NewError("user is blocked", http.StatusUnauthorized)
-	SessionInvalid = NewError("session invalid", http.StatusUnauthorized)
+	InternalError      = NewError("internal error")
+	BadRequest         = NewError("bad request", http.StatusBadRequest)
+	UserBlocked        = NewError("user is blocked", http.StatusUnauthorized)
+	AccessTokenInvalid = NewError("access token invalid", http.StatusUnauthorized)
 )
 
 type Err struct {

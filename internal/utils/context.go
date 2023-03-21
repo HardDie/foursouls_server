@@ -9,6 +9,6 @@ import (
 func GetUserIDFromContext(ctx context.Context) int32 {
 	return ctx.Value("userID").(int32)
 }
-func GetSessionFromContext(ctx context.Context) *entity.Session {
-	return ctx.Value("session").(*entity.Session)
+func GetAccessTokenFromContext(ctx context.Context) *entity.AccessToken {
+	return ctx.Value("access_token").(*entity.AccessToken)
 }

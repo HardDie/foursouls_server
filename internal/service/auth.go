@@ -14,71 +14,71 @@ import (
 )
 
 type IAuth interface {
-	GenerateCookie(ctx context.Context, userID int32) (*entity.Session, error)
-	ValidateCookie(ctx context.Context, session string) (*entity.Session, error)
-	Logout(ctx context.Context, sessionID int32) error
+	GenerateCookie(ctx context.Context, userID int32) (*entity.AccessToken, error)
+	ValidateCookie(ctx context.Context, accessToken string) (*entity.AccessToken, error)
+	Logout(ctx context.Context, accessTokenID int32) error
 }
 
 type Auth struct {
-	userRepository    repository.IUser
-	sessionRepository repository.ISession
+	userRepository        repository.IUser
+	accessTokenRepository repository.IAccessToken
 
 	cfg *config.Config
 	db  *db.DB
 }
 
-func NewAuth(db *db.DB, cfg *config.Config, user repository.IUser, session repository.ISession) *Auth {
+func NewAuth(db *db.DB, cfg *config.Config, user repository.IUser, accessToken repository.IAccessToken) *Auth {
 	return &Auth{
-		db:                db,
-		cfg:               cfg,
-		userRepository:    user,
-		sessionRepository: session,
+		db:                    db,
+		cfg:                   cfg,
+		userRepository:        user,
+		accessTokenRepository: accessToken,
 	}
 }
 
-func (s *Auth) Logout(ctx context.Context, sessionID int32) error {
-	err := s.sessionRepository.DeleteByID(s.db.DB, ctx, sessionID)
+func (s *Auth) Logout(ctx context.Context, accessTokenID int32) error {
+	err := s.accessTokenRepository.DeleteByID(s.db.DB, ctx, accessTokenID)
 	if err != nil {
-		logger.Error.Printf("error deleting session: %v", err.Error())
+		logger.Error.Printf("error deleting access token: %v", err.Error())
 		return errs.InternalError
 	}
 	return nil
 }
-func (s *Auth) GenerateCookie(ctx context.Context, userID int32) (*entity.Session, error) {
-	// Generate session key
-	sessionKey, err := utils.GenerateSessionKey()
+func (s *Auth) GenerateCookie(ctx context.Context, userID int32) (*entity.AccessToken, error) {
+	// Generate access token
+	accessToken, err := utils.GenerateAccessTokenKey()
 	if err != nil {
-		logger.Error.Printf("error generate session key: %v", err)
+		logger.Error.Printf("error generate access token: %v", err)
 		return nil, errs.InternalError
 	}
 
-	// Write session to DB
-	resp, err := s.sessionRepository.CreateOrUpdate(s.db.DB, ctx, userID, utils.HashSha256(sessionKey))
+	// Write access token to DB
+	resp, err := s.accessTokenRepository.CreateOrUpdate(s.db.DB, ctx, userID, utils.HashSha256(accessToken))
 	if err != nil {
-		logger.Error.Printf("write session to DB: %v", err)
+		logger.Error.Printf("write access token to DB: %v", err)
 		return nil, errs.InternalError
 	}
-	resp.Session = sessionKey
+	resp.Token = accessToken
 
-	// Do not show session hash in response
-	resp.SessionHash = ""
+	// Do not show access token hash in response
+	resp.TokenHash = ""
 	return resp, nil
 }
-func (s *Auth) ValidateCookie(ctx context.Context, sessionToken string) (*entity.Session, error) {
-	// Check if session exist
-	sessionHash := utils.HashSha256(sessionToken)
-	session, err := s.sessionRepository.GetByUserID(s.db.DB, ctx, sessionHash)
+func (s *Auth) ValidateCookie(ctx context.Context, accessToken string) (*entity.AccessToken, error) {
+	// Check if access token exist
+	accessTokenHash := utils.HashSha256(accessToken)
+	token, err := s.accessTokenRepository.GetByUserID(s.db.DB, ctx, accessTokenHash)
 	if err != nil {
-		logger.Error.Printf("error read session from db: %v", err.Error())
+		logger.Error.Printf("error read access token from db: %v", err.Error())
 		return nil, errs.InternalError
 	}
-	if session == nil {
-		return nil, errs.SessionInvalid.AddMessage("session not exist")
+	if token == nil {
+		return nil, errs.AccessTokenInvalid.AddMessage("access token not exist")
 	}
 
-	// Check if session is not expired
-	if time.Now().Sub(session.UpdatedAt) > time.Hour*24 {
-		return nil, errs.SessionInvalid.AddMessage("session has expired")
+	// Check if access token is not expired
+	if time.Now().Sub(token.UpdatedAt) > time.Hour*24 {
+		return nil, errs.AccessTokenInvalid.AddMessage("access token has expired")
 	}
-	return session, nil
+	return token, nil
 }

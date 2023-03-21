@@ -50,10 +50,10 @@ func Get() (*Application, error) {
 	// Init repositories
 	userRepository := repository.NewUser()
 	loginUserRepository := repository.NewLoginUser()
-	sessionRepository := repository.NewSession()
+	accessTokenRepository := repository.NewAccessToken()
 
 	// Init services
-	authService := service.NewAuth(app.DB, app.Cfg, userRepository, sessionRepository)
+	authService := service.NewAuth(app.DB, app.Cfg, userRepository, accessTokenRepository)
 	userService := service.NewUser(app.DB, userRepository)
 	loginUserService := service.NewLoginUser(app.DB, loginUserRepository, userRepository)
 
