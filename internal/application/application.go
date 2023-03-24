@@ -14,6 +14,7 @@ import (
 	"github.com/HardDie/foursouls_server/internal/middleware"
 	"github.com/HardDie/foursouls_server/internal/migration"
 	"github.com/HardDie/foursouls_server/internal/repository"
+	"github.com/HardDie/foursouls_server/internal/repository/memory"
 	"github.com/HardDie/foursouls_server/internal/server"
 	"github.com/HardDie/foursouls_server/internal/service"
 )
@@ -51,12 +52,14 @@ func Get() (*Application, error) {
 	userRepository := repository.NewUser()
 	loginUserRepository := repository.NewLoginUser()
 	accessTokenRepository := repository.NewAccessToken()
+	userInSessionRepository := memory.NewUserInSession()
+	publicSessionsRepository := memory.NewPublicSession()
 
 	// Init services
 	authService := service.NewAuth(app.DB, app.Cfg, userRepository, accessTokenRepository)
 	userService := service.NewUser(app.DB, userRepository)
 	loginUserService := service.NewLoginUser(app.DB, loginUserRepository, userRepository)
-	sessionsService := service.NewSessions()
+	sessionsService := service.NewSessions(userInSessionRepository, publicSessionsRepository)
 
 	// Init severs
 	userServer := server.NewUser(userService, authService)

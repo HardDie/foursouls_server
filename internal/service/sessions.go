@@ -2,13 +2,14 @@ package service
 
 import (
 	"context"
+	"sync"
 
-	"github.com/google/uuid"
-
+	"github.com/HardDie/foursouls_server/internal/core"
 	"github.com/HardDie/foursouls_server/internal/dto"
 	"github.com/HardDie/foursouls_server/internal/entity"
 	"github.com/HardDie/foursouls_server/internal/errs"
 	"github.com/HardDie/foursouls_server/internal/logger"
+	"github.com/HardDie/foursouls_server/internal/repository/memory"
 	"github.com/HardDie/foursouls_server/internal/utils"
 )
 
@@ -20,73 +21,145 @@ const (
 type ISessions interface {
 	Create(ctx context.Context, req *dto.SessionsCreateRequest) (*entity.Session, error)
 	Join(ctx context.Context, req *dto.SessionsJoinRequest) (*entity.Session, error)
+	List(ctx context.Context) []entity.Session
+	Disconnect(ctx context.Context) error
 }
 
 type Sessions struct {
-	sessions map[string]*entity.Session
+	sessions       map[string]*core.Session
+	sessionRWMutex sync.RWMutex
+
+	usersInSession memory.IUsersInSession
+	publicSession  memory.IPublicSessions
 }
 
-func NewSessions() *Sessions {
+func NewSessions(usersInSession memory.IUsersInSession, publicSession memory.IPublicSessions) *Sessions {
 	return &Sessions{
-		sessions: make(map[string]*entity.Session),
+		sessions:       make(map[string]*core.Session),
+		usersInSession: usersInSession,
+		publicSession:  publicSession,
 	}
 }
 
 func (s *Sessions) Create(ctx context.Context, req *dto.SessionsCreateRequest) (*entity.Session, error) {
 	userID := utils.GetUserIDFromContext(ctx)
+	s.sessionRWMutex.Lock()
+	defer s.sessionRWMutex.Unlock()
 
-	var sessionID string
+	// Check if user busy
+	if s.usersInSession.CheckUserInSession(userID) != "" {
+		return nil, errs.UserAlreadyInSession
+	}
 
-	// Just in case try few times if we will get same uuid
-	for i := 0; i < 10; i++ {
-		id, err := uuid.NewUUID()
+	// Create new session
+	session, err := core.NewSession(req.Title, req.Password, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Check if such session not exist
+	if _, ok := s.sessions[session.ID]; ok {
+		return nil, errs.InternalError.AddMessage("new session have uuid as existing session")
+	}
+
+	// Set user busy with created session
+	err = s.usersInSession.RegisterUserInSession(userID, session.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	// If session public add to list
+	if req.Password == "" {
+		err = s.publicSession.AddSession(session.ID, session.Title)
 		if err != nil {
-			logger.Error.Printf("error generating uuid: %v", err.Error())
-			return nil, errs.InternalError.AddMessage("uuid generation failed")
+			logger.Error.Printf("error adding just created session %q to public list: %v", session.ID, err.Error())
 		}
-		if _, ok := s.sessions[id.String()]; ok {
-			logger.Warn.Printf("session with just generated uuid %s already exist", id.String())
-			continue
-		}
-
-		sessionID = id.String()
-		break
 	}
 
-	session := &entity.Session{
-		ID:       sessionID,
-		Title:    req.Title,
-		Password: req.Password,
-		OwnerID:  userID,
-		UsersID:  []int32{userID},
-	}
-	s.sessions[sessionID] = session
-
-	return session, nil
+	s.sessions[session.ID] = session
+	return &entity.Session{
+		ID:       session.ID,
+		Title:    session.Title,
+		Password: session.Password,
+		OwnerID:  session.OwnerID,
+		UsersID:  session.UsersID,
+	}, nil
 }
 func (s *Sessions) Join(ctx context.Context, req *dto.SessionsJoinRequest) (*entity.Session, error) {
 	userID := utils.GetUserIDFromContext(ctx)
+	s.sessionRWMutex.Lock()
+	defer s.sessionRWMutex.Unlock()
 
+	// Check if user busy
+	if s.usersInSession.CheckUserInSession(userID) != "" {
+		return nil, errs.UserAlreadyInSession
+	}
+
+	// Check if session exist
 	session, ok := s.sessions[req.ID]
 	if !ok {
 		return nil, errs.SessionNotExist
 	}
 
-	if session.Password != "" {
-		if session.Password != req.Password {
-			return nil, errs.SessionWrongPassword
-		}
+	// Join user to session
+	err := session.Join(req.Password, userID)
+	if err != nil {
+		return nil, err
 	}
 
-	if len(session.UsersID) >= MaxSessionUsers {
-		return nil, errs.SessionIsFull
+	// Set user busy with joined session
+	err = s.usersInSession.RegisterUserInSession(userID, session.ID)
+	if err != nil {
+		session.Disconnect(userID)
+		return nil, err
 	}
-	for _, id := range session.UsersID {
-		if userID == id {
-			return nil, errs.SessionAlreadyJoined
+
+	return &entity.Session{
+		ID:       session.ID,
+		Title:    session.Title,
+		Password: session.Password,
+		OwnerID:  session.OwnerID,
+		UsersID:  session.UsersID,
+	}, nil
+}
+func (s *Sessions) List(ctx context.Context) []entity.Session {
+	return s.publicSession.List()
+}
+func (s *Sessions) Disconnect(ctx context.Context) error {
+	userID := utils.GetUserIDFromContext(ctx)
+
+	sessionID := s.usersInSession.CheckUserInSession(userID)
+	if sessionID == "" {
+		return errs.SessionsUserNotInSession
+	}
+
+	s.sessionRWMutex.Lock()
+	defer s.sessionRWMutex.Unlock()
+	session, ok := s.sessions[sessionID]
+	if !ok {
+		return errs.SessionsSessionNotFound
+	}
+
+	countPlayers, disconnectErr := session.Disconnect(userID)
+	if countPlayers == 0 {
+		// We need to remove session even if we got error
+		delete(s.sessions, sessionID)
+		if session.Password == "" {
+			err := s.publicSession.DeleteSession(sessionID)
+			if err != nil {
+				logger.Error.Println("error deleting session from public list:", err.Error())
+			}
 		}
 	}
-	session.UsersID = append(session.UsersID, userID)
+	// We need to remove relation user with session even if we got error
+	err := s.usersInSession.DeleteUserFromSession(userID)
+	if err != nil {
+		logger.Error.Println("error deleting user from session:", err.Error())
+	}
 
-	return session, nil
+	// Check if we got error at disconnecting
+	if disconnectErr != nil {
+		return disconnectErr
+	}
+	return nil
 }

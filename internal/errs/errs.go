@@ -13,10 +13,33 @@ var (
 	UserBlocked        = NewError("user is blocked", http.StatusUnauthorized)
 	AccessTokenInvalid = NewError("access token invalid", http.StatusUnauthorized)
 
-	SessionNotExist      = NewError("session not exist", http.StatusBadRequest)
-	SessionAlreadyJoined = NewError("you already joined to session", http.StatusBadRequest)
-	SessionWrongPassword = NewError("session wrong password", http.StatusBadRequest)
-	SessionIsFull        = NewError("session is full", http.StatusBadRequest)
+	UserAlreadyInSession = NewError("user already busy in session", http.StatusBadRequest)
+
+	SessionNotExist         = NewError("session not exist", http.StatusBadRequest)
+	SessionAlreadyJoined    = NewError("you already joined to session", http.StatusBadRequest)
+	SessionWrongPassword    = NewError("session wrong password", http.StatusBadRequest)
+	SessionIsFull           = NewError("session is full", http.StatusBadRequest)
+	SessionUserNotInSession = NewError("user not exist in session", http.StatusInternalServerError)
+
+	/* Repository */
+
+	// PublicSessions
+	PublicSessionsAlreadyRegistered = NewError("public session already registered", http.StatusInternalServerError)
+	PublicSessionsNotExist          = NewError("such session not registered", http.StatusInternalServerError)
+
+	// UsersInSession
+	UsersInSessionUserNotInSession = NewError("user not registered in any session", http.StatusInternalServerError)
+
+	/* Service */
+
+	// Sessions
+	SessionsUserNotInSession = NewError("user not in session", http.StatusBadRequest)
+	SessionsSessionNotFound  = NewError("session related with user not found", http.StatusInternalServerError)
+
+	/* Core */
+	CoreSessionOwnerNotInListOfUsers = NewError("owner was not in list of users", http.StatusInternalServerError)
+	CoreSessionOnlyUserNotOwner      = NewError("only user wasn't owner", http.StatusInternalServerError)
+	CoreSessionUserNotInSession      = NewError("user not part of session", http.StatusBadRequest)
 )
 
 type Err struct {
